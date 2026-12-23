@@ -17,6 +17,7 @@ main{padding:30px 32px 20px;min-width:0}.lesson-head{max-width:1050px;margin-bot
 /* Beginner explanation layer, activated only for lessons with curated hints. */
 .beginner-legend{font-size:13px;color:#496450;margin:12px 0 0;padding-left:9px;border-left:3px solid #9db698}
 .glossary-term{display:inline;padding:0 1px;border:0;border-bottom:1px dotted #496b58;background:transparent;color:#27533e;font:inherit;font-weight:650;cursor:help;white-space:normal;line-height:inherit}
+#lesson-title .glossary-term{font-weight:inherit;color:inherit}
 .glossary-term:hover,.glossary-term:focus-visible{background:#e5efdf;border-bottom-style:solid;color:#183a2c;outline:1px solid #6b8f70;border-radius:2px}
 .beginner-step{margin:12px 0;padding:12px 13px;background:#edf2e5;border:1px solid #c9dbc1;border-radius:7px;color:#284637}
 .beginner-step span{font-size:11px;font-weight:750;letter-spacing:.7px;color:#52735a}.beginner-step p{font-size:13px;line-height:1.55;margin:5px 0 0;color:#284637}

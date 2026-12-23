@@ -79,9 +79,56 @@ async function main(){
     const baseline=await evaluate("({title:document.querySelector('h1').innerText,modules:document.querySelectorAll('.course-tab').length})");
     assert.equal(baseline.modules,6);
     // Verify every lesson through actual visible navigation and step controls.
-    const all=await evaluate("(async()=>{let lessons=0,steps=0,variants=0;const bad=[];const courseCount=document.querySelectorAll('.course-tab').length;for(let i=0;i<courseCount;i++){document.querySelectorAll('.course-tab')[i].click();const count=document.querySelectorAll('.lesson-button').length;for(let j=0;j<count;j++){document.querySelectorAll('.lesson-button')[j].click();lessons++;const title=document.querySelector('h1').innerText;const check=()=>{const n=document.querySelectorAll('#diagram .node-group').length;if(n<2)bad.push(title+' / no nodes');if(!document.getElementById('step-text').innerText)bad.push(title+' / no step text');steps++;};check();while(!document.getElementById('next').disabled){document.getElementById('next').click();check();}const select=document.getElementById('scenario');for(let k=1;k<select.options.length;k++){select.value=String(k);select.dispatchEvent(new Event('change'));variants++;check();while(!document.getElementById('next').disabled){document.getElementById('next').click();check();}}}}return {lessons,steps,variants,bad};})()");
-    assert.equal(all.lessons,63);assert.equal(all.steps,322);assert.equal(all.variants,35);assert.equal(all.bad.length,0);
-    // Beginner pilot: hover/focus, popup stays within viewport, dismissal, pause, scope.
+    const all={lessons:0,steps:0,variants:0,nodes:0,opens:0,bad:[]};
+    for(let i=0;i<6;i++){
+      const section=await evaluate(`(()=>{
+        let lessons=0,steps=0,variants=0,nodes=0,opens=0; const bad=[];
+        document.querySelectorAll('.course-tab')[${i}].click();
+        const count=document.querySelectorAll('.lesson-button').length;
+        for(let j=0;j<count;j++){
+          document.querySelectorAll('.lesson-button')[j].click(); lessons++;
+          const title=document.querySelector('h1').textContent;
+          if(!document.querySelector('.glossary-term'))bad.push(title+' / no glossary');
+          const check=()=>{
+            const expected=currentLesson.beginner, raw=stepsForTest()[stepIndex];
+            const rendered=[...document.querySelectorAll('#diagram .node-group')];
+            const tag=title+' / '+scenarioIndex+'/'+stepIndex;
+            if(rendered.length<2 || rendered.length!==raw.nodes.length)bad.push(tag+' / nodes');
+            if(!document.getElementById('step-text').innerText)bad.push(tag+' / no step text');
+            if(document.getElementById('beginner-step').hidden ||
+               document.getElementById('beginner-step-text').textContent!==expected.steps[scenarioIndex][stepIndex])bad.push(tag+' / simple step');
+            nodes+=rendered.length;
+            rendered.forEach((g,k)=>{
+              const n=raw.nodes[k], over=expected.nodeOverrides?.[scenarioIndex]?.[stepIndex]?.[n.id];
+              const hint=over||expected.nodes[n.id];
+              if(!g.classList.contains('has-beginner-hint')||!hint)bad.push(tag+' / missing hint '+n.id);
+              if(k===0||over){
+                g.dispatchEvent(new PointerEvent('pointerenter'));
+                opens++;
+                if(document.getElementById('beginner-tooltip').hidden||
+                   document.getElementById('beginner-tooltip-body').textContent!==hint.body||
+                   document.getElementById('beginner-tooltip-title').textContent!==n.label)bad.push(tag+' / wrong hint '+n.id);
+                document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+              }
+            });
+            steps++;
+          };
+          const stepsForTest=()=>scenarioIndex===0?currentLesson.steps:currentLesson.scenarios[scenarioIndex-1].steps;
+          check();
+          while(!document.getElementById('next').disabled){document.getElementById('next').click();check();}
+          const select=document.getElementById('scenario');
+          for(let k=1;k<select.options.length;k++){
+            select.value=String(k);select.dispatchEvent(new Event('change'));variants++;check();
+            while(!document.getElementById('next').disabled){document.getElementById('next').click();check();}
+          }
+        }
+        return {lessons,steps,variants,nodes,opens,bad};
+      })()`);
+      for(const key of ['lessons','steps','variants','nodes','opens'])all[key]+=section[key];
+      all.bad.push(...section.bad);
+    }
+    assert.equal(all.lessons,63);assert.equal(all.steps,322);assert.equal(all.variants,35);assert.equal(all.bad.length,0,JSON.stringify(all.bad));
+    // Real pointer, focus, viewport, dismissal, pause and cross-lesson navigation.
     await evaluate("document.querySelectorAll('.course-tab')[0].click();document.querySelectorAll('.lesson-button')[0].click()");
     assert.equal(await evaluate("document.getElementById('speed').value"),"8000");
     assert.deepEqual(await evaluate("[...document.getElementById('speed').options].map(x=>x.value)"),["12000","8000","4500"]);
@@ -95,12 +142,19 @@ async function main(){
     assert(await evaluate("document.getElementById('beginner-tooltip').hidden"));
     await evaluate("document.getElementById('next').click();document.querySelector('#step-text .glossary-term').focus()");
     assert(await evaluate("!document.getElementById('beginner-tooltip').hidden && !!document.querySelector('#step-text .glossary-term[aria-describedby]')"));
-    await evaluate("document.getElementById('play').click();document.querySelector('#diagram .node-group').dispatchEvent(new PointerEvent('pointerenter'))");
+    await evaluate("document.getElementById('play').focus();document.getElementById('play').click();document.querySelector('#diagram .node-group').dispatchEvent(new PointerEvent('pointermove'))");
     assert(await evaluate("document.getElementById('play').innerText.includes('Пуск')"));
     const pilotCoverage=await evaluate("(()=>{let n=0,steps=0;const check=()=>{steps++;n+=document.querySelectorAll('#diagram .node-group.has-beginner-hint').length;if(document.getElementById('beginner-step').hidden)throw Error('missing simple step');};document.getElementById('reset').click();check();while(!document.getElementById('next').disabled){document.getElementById('next').click();check();}document.getElementById('scenario').value='1';document.getElementById('scenario').dispatchEvent(new Event('change'));check();while(!document.getElementById('next').disabled){document.getElementById('next').click();check();}return {n,steps};})()");
     assert.deepEqual(pilotCoverage,{n:35,steps:7});
     await evaluate("document.querySelectorAll('.lesson-button')[1].click()");
-    assert(await evaluate("document.getElementById('beginner-step').hidden && document.getElementById('beginner-tooltip').hidden && !document.querySelector('.glossary-term')"));
+    assert(await evaluate("!document.getElementById('beginner-step').hidden && document.getElementById('beginner-tooltip').hidden && !!document.querySelector('.glossary-term')"));
+    // A real focus interaction and screenshot in each additional discipline.
+    for(let i=1;i<6;i++){
+      await evaluate(`document.querySelectorAll('.course-tab')[${i}].click();document.querySelectorAll('.lesson-button')[0].click();document.querySelector('#diagram .node-group').focus()`);
+      assert(await evaluate("!document.getElementById('beginner-tooltip').hidden"));
+      const sample=await page.send("Page.captureScreenshot",{format:"png"});
+      fs.writeFileSync(path.join(OUT,"beginner-section-"+i+".png"),Buffer.from(sample.data,"base64"));
+    }
     // Architecture screen screenshot.
     await evaluate("document.querySelectorAll('.course-tab')[0].click();document.querySelectorAll('.lesson-button')[0].click();document.getElementById('next').click()");
     const shot=await page.send("Page.captureScreenshot",{format:"png"});
@@ -126,6 +180,13 @@ async function main(){
     await sleep(350);
     const responsive=await evaluate("({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})");
     assert(responsive.scroll<=responsive.w+2,JSON.stringify(responsive));
+    await page.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+    await evaluate("document.querySelector('#diagram .node-group').scrollIntoView({block:'center'})");
+    await sleep(350);
+    const tap=await evaluate("(()=>{const r=document.querySelector('#diagram .node-group').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+    await page.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[tap]});
+    await page.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    assert(await evaluate("!document.getElementById('beginner-tooltip').hidden"),"touch opens hint");
     const mobile=await page.send("Page.captureScreenshot",{format:"png"});
     fs.writeFileSync(path.join(OUT,"mobile.png"),Buffer.from(mobile.data,"base64"));
     assert.equal(errors.length,0,JSON.stringify(errors));

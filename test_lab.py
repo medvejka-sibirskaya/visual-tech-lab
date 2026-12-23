@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -18,6 +19,7 @@ class TestContent(unittest.TestCase):
         seen = set()
         total, alternate, states = 0, 0, 0
         beginner_lessons = []
+        hints, terms, overrides = 0, 0, 0
         for module in modules:
             self.assertTrue(module["title"])
             for lesson in module["lessons"]:
@@ -32,17 +34,56 @@ class TestContent(unittest.TestCase):
                 self.assertIn(quiz["correct"], range(len(quiz["options"])))
                 self.assertTrue(quiz["why"])
                 self.assertTrue(lesson.get("sources"))
-                if 'beginner' in lesson:
-                    beginner_lessons.append(key)
-                    self.assertEqual(sum(map(len, lesson['beginner']['steps'])), 7)
+                self.assertIn('beginner', lesson, str(key))
+                beginner_lessons.append(key)
+                beginner = lesson['beginner']
+                self.assertTrue(beginner['glossary'], str(key))
                 sequence = [lesson["steps"]]
                 for variant in lesson.get("scenarios", []):
                     alternate += 1
                     self.assertTrue(variant["label"])
                     sequence.append(variant["steps"])
-                for steps in sequence:
+                node_ids = {n['id'] for seq in sequence for step in seq for n in step['nodes']}
+                self.assertEqual(set(beginner['nodes']), node_ids, str(key))
+                for hint in beginner['nodes'].values():
+                    self.assertTrue(hint['title'].strip() and hint['body'].strip(), str(key))
+                    hints += 1
+                visible = "\n".join([lesson['title'], lesson['goal'], lesson['explain'],
+                                     quiz['prompt'], quiz['why']] +
+                                    [v for seq in sequence for step in seq
+                                     for v in (step['title'], step['text'])] +
+                                    [v for seq in sequence for step in seq for n in step['nodes']
+                                     for v in (n['label'], n.get('value', ''), n.get('detail', ''))] +
+                                    [edge.get('label', '') for seq in sequence
+                                     for step in seq for edge in step.get('edges', [])])
+                forms: set[str] = set()
+                for hint in beginner['glossary']:
+                    self.assertTrue(hint['forms'] and hint['title'].strip() and hint['body'].strip(), str(key))
+                    for form in hint['forms']:
+                        self.assertTrue(form.strip(), str(key))
+                        self.assertNotIn(form.casefold(), forms, (key, form))
+                        forms.add(form.casefold())
+                        # Keep the approved pilot's intentionally broader declensions.
+                        if key != ('architecture', 'web-request'):
+                            self.assertRegex(visible, re.compile(
+                                r'(?<![^\W_])' + re.escape(form) + r'(?![^\W_])', re.I), (key, form))
+                    terms += 1
+                self.assertEqual([len(s) for s in beginner['steps']],
+                                 [len(s) for s in sequence], str(key))
+                for si, step_map in beginner.get('nodeOverrides', {}).items():
+                    self.assertIn(si, [str(i) for i in range(len(sequence))], str(key))
+                    for ti, node_map in step_map.items():
+                        self.assertIn(ti, [str(i) for i in range(len(sequence[int(si)]))], str(key))
+                        actual = {n['id']: n for n in sequence[int(si)][int(ti)]['nodes']}
+                        for nid, hint in node_map.items():
+                            self.assertIn(nid, actual, str(key))
+                            self.assertTrue(hint['title'].strip() and hint['body'].strip(), str(key))
+                            self.assertEqual(hint['title'], actual[nid]['label'], str(key))
+                            overrides += 1
+                for si, steps in enumerate(sequence):
                     self.assertGreaterEqual(len(steps), 3, msg=str(key))
-                    for step in steps:
+                    for ti, step in enumerate(steps):
+                        self.assertTrue(beginner['steps'][si][ti].strip(), (key, si, ti))
                         states += 1
                         self.assertTrue(step["title"] and step["text"], str(key))
                         self.assertGreaterEqual(len(step["nodes"]), 2, str(key))
@@ -57,8 +98,9 @@ class TestContent(unittest.TestCase):
         self.assertEqual(total, 63)
         self.assertEqual(alternate, 35)
         self.assertEqual(states, 322)
-        self.assertEqual(beginner_lessons, [('architecture', 'web-request')])
+        self.assertEqual(len(beginner_lessons), total)
         print(f"Lessons={total}; states={states}; alternate scenarios={alternate}")
+        print(f"Beginner: {hints} node definitions, {overrides} context overrides, {terms} glossary cards")
 
 
     def test_audit_sensitive_examples(self) -> None:

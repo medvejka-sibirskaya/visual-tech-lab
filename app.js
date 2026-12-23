@@ -123,7 +123,15 @@ function positionBeginnerHint(){
 function bindBeginnerHint(anchor,hint){
   if(!hint)return;
   anchor.classList.add("has-beginner-hint");
-  anchor.addEventListener("pointerenter",()=>showBeginnerHint(anchor,hint));
+  anchor.addEventListener("pointerenter",()=>{
+    // Keyboard focus can scroll the page under a stationary mouse.
+    // Preserve the focused explanation until a real pointer move.
+    if(hintAnchor && document.activeElement===hintAnchor && hintAnchor!==anchor)return;
+    showBeginnerHint(anchor,hint);
+  });
+  anchor.addEventListener("pointermove",()=>{
+    if(hintAnchor!==anchor)showBeginnerHint(anchor,hint);
+  });
   anchor.addEventListener("pointerleave",()=>deferBeginnerHint(anchor));
   anchor.addEventListener("focus",()=>showBeginnerHint(anchor,hint));
   anchor.addEventListener("blur",()=>deferBeginnerHint(anchor));
@@ -135,7 +143,7 @@ function glossaryHint(value){
   return (currentLesson?.beginner?.glossary||[]).find(h=>h.forms.some(f=>f.toLocaleLowerCase("ru")===needle));
 }
 function renderGlossary(id,value){
-  const target=$(id), content=String(value??"");
+  const target=typeof id==="string"?$(id):id, content=String(value??"");
   const forms=(currentLesson?.beginner?.glossary||[]).flatMap(h=>h.forms).sort((a,b)=>b.length-a.length);
   if(!forms.length){target.textContent=content;return;}
   const re=new RegExp("(?<![\\p{L}\\p{N}])("+forms.map(escapeHintRegex).join("|")+")(?![\\p{L}\\p{N}])","giu");
@@ -162,7 +170,7 @@ function selectLesson(id) {
   text("status","");
   text("section-number","РАЗДЕЛ " + String(modules.indexOf(currentModule)+1).padStart(2,"0"));
   text("lesson-number","УРОК " + String(currentModule.lessons.indexOf(lesson)+1).padStart(2,"0"));
-  text("lesson-title",lesson.title); renderGlossary("goal",lesson.goal); renderGlossary("explain",lesson.explain);
+  renderGlossary("lesson-title",lesson.title); renderGlossary("goal",lesson.goal); renderGlossary("explain",lesson.explain);
   $("beginner-legend").hidden=!lesson.beginner;
   const variants = Array.isArray(lesson.scenarios) ? lesson.scenarios : [];
   $("scenario").replaceChildren(new Option("Основной пример","0"),
@@ -268,7 +276,7 @@ function renderGraph(step) {
     if(e.label){
       const label=svgText(svg,(ax+bx)/2,(ay+by)/2-8,String(e.label).slice(0,35),active?"edge-label active":"edge-label");
       if(currentLesson?.beginner){
-        const hint=glossaryHint(e.label)||{title:String(e.label),body:"По этой стрелке одна часть системы передаёт другой запрос или результат. Здесь "+a.label+" передаёт данные узлу "+b.label+"."};
+        const hint=glossaryHint(e.label)||{title:String(e.label),body:"На этом шаге связь между узлами «"+a.label+"» и «"+b.label+"» отмечена так: "+e.label+". Она помогает проследить показанное действие или отношение между элементами. Дополнительное объяснение текущего шага находится рядом со схемой."};
         label.setAttribute("tabindex","0");label.setAttribute("role","button");label.setAttribute("aria-label",hint.title);
         bindBeginnerHint(label,hint);
         bindBeginnerHint(path,hint);
@@ -287,7 +295,9 @@ function renderGraph(step) {
     let cursor=n.Y-total/2+14;
     labels.forEach(line=>{svgText(g,n.X,cursor,line,"node-label");cursor+=17;});
     values.forEach(line=>{svgText(g,n.X,cursor+1,line,"node-value");cursor+=14;});
-    const hint=currentLesson?.beginner?.nodes?.[n.id];
+    const beginner=currentLesson?.beginner;
+      const plain=beginner?.nodeOverrides?.[scenarioIndex]?.[stepIndex]?.[n.id]||beginner?.nodes?.[n.id];
+      const hint=plain?{title:n.label,body:plain.body}:null;
     if(hint)bindBeginnerHint(g,hint);
     else{const tooltip=sv("title");tooltip.textContent=[n.label,n.value,n.detail].filter(Boolean).join(" — ");g.append(tooltip);}
     const showNode=()=>text("node-note",[n.label,n.value,n.detail].filter(Boolean).join(" · "));
@@ -300,7 +310,7 @@ function renderGraph(step) {
 function renderQuiz() {
   const quiz=currentLesson.quiz;
   $("answers").replaceChildren(); $("feedback").replaceChildren();
-  text("question",quiz.prompt);
+  renderGlossary("question",quiz.prompt);
   quiz.options.forEach((answer,i)=>{
     const b=el("button","answer");
     b.type="button"; b.append(el("span","letter",String.fromCharCode(65+i)),el("span","",answer));
@@ -308,7 +318,8 @@ function renderQuiz() {
       $("answers").querySelectorAll(".answer").forEach(c=>c.classList.remove("correct","incorrect"));
       const ok=i===quiz.correct;
       b.classList.add(ok?"correct":"incorrect");
-      const feedback=el("div","feedback"+(ok?"":" bad"),(ok?"Верно. ":"Не совсем. ")+quiz.why);
+      const feedback=el("div","feedback"+(ok?"":" bad"));
+      renderGlossary(feedback,(ok?"Верно. ":"Не совсем. ")+quiz.why);
       $("feedback").replaceChildren(feedback);
       quizPassed=ok;renderProgress();
     });

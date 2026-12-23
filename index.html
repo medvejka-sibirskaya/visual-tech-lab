@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light"><title>Техническая лаборатория — интерактивный учебник</title>
+  <link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#lesson">К уроку</a>
+<header class="masthead">
+  <div class="brand"><div class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i></div><div><span class="overline">ЛИЧНАЯ ЛАБОРАТОРИЯ</span><strong>Технический практикум</strong></div></div>
+  <div class="header-right"><span class="offline"><span></span> Локальный режим · без ИИ API</span><button id="export" class="quiet" type="button">Сохранить прогресс</button><button id="import" class="quiet" type="button">Загрузить</button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+</header>
+<nav class="courses" aria-label="Разделы учебника" id="courses"><span>Загрузка разделов…</span></nav>
+<div class="layout">
+  <aside class="sidebar"><button type="button" class="mobile-lessons" id="mobile-lessons" aria-expanded="false">Программа уроков ▾</button><div class="sidebar-content" id="sidebar-content">
+    <div class="side-head"><span class="overline">ПРОГРАММА</span><h2 id="course-title">Загрузка</h2><p id="course-desc"></p>
+      <label class="sr-only" for="search">Поиск уроков</label><input id="search" type="search" placeholder="Найти урок…" autocomplete="off"></div>
+    <div class="progress-label"><span id="course-progress">0 из 0</span><span id="total-progress">0%</span></div><div class="progress-track"><div id="progress-fill"></div></div>
+    <ol id="lesson-list" class="lesson-list"></ol><div class="side-foot">Прогресс сохраняется в этом браузере. Прохождение не заменяет практику.</div>
+  </div></aside>
+  <main id="lesson">
+    <section class="lesson-head">
+      <div class="breadcrumb"><span id="section-number">РАЗДЕЛ</span><span class="separator">/</span><span id="lesson-number">УРОК</span></div>
+      <h1 id="lesson-title">Технический практикум</h1><p id="goal"></p>
+      <p class="introduction" id="explain"></p>
+      <p class="beginner-legend" id="beginner-legend" hidden>Подчёркнутые термины и элементы схемы можно наводить мышкой или нажимать пальцем: появится пояснение простыми словами.</p>
+    </section>
+    <div id="status" role="status"></div>
+    <section id="workspace" class="workspace" hidden>
+      <div class="diagram-toolbar">
+        <div><span class="overline">ИНТЕРАКТИВНАЯ СХЕМА</span><div id="step-name" class="step-name"></div></div>
+        <label id="scenario-label" class="scenario" hidden>Сценарий <select id="scenario" aria-label="Сценарий"></select></label>
+      </div>
+      <div class="step-controls">
+        <button id="reset" class="icon-btn" type="button" aria-label="В начало">↺</button><button id="prev" class="icon-btn" type="button" aria-label="Предыдущий шаг">←</button><button id="play" class="primary" type="button" aria-label="Воспроизвести шаги">▶ Пуск</button><button id="next" class="icon-btn" type="button" aria-label="Следующий шаг">→</button>
+        <div id="timeline" class="timeline" aria-label="Шаги урока"></div>
+        <span id="step-counter" class="counter"></span><label class="speed-label">Темп<select id="speed" aria-label="Скорость воспроизведения"><option value="12000">Медленно · 12 с</option><option value="8000" selected>Обычный · 8 с</option><option value="4500">Быстро · 4,5 с</option></select></label>
+      </div>
+      <div class="work-area">
+        <div class="canvas" id="canvas">
+          <div class="canvas-label"><span class="dot live-dot"></span> Состояние системы <span class="model-badge">Учебная модель</span></div>
+          <svg id="diagram" viewBox="0 0 1000 550" role="group" aria-labelledby="diagram-title"><title id="diagram-title">Схема урока</title></svg>
+          <div class="canvas-note" id="node-note" aria-live="polite">Нажми на узел схемы, чтобы узнать его роль.</div>
+        </div>
+        <div class="explanation-panel">
+          <span class="overline">ЧТО ПРОИСХОДИТ</span><h3 id="step-heading"></h3><p id="step-text" aria-live="polite"></p>
+          <aside id="beginner-step" class="beginner-step" hidden><span>ЕСЛИ СОВСЕМ ПРОСТО</span><p id="beginner-step-text"></p></aside>
+          <dl id="metrics" class="metrics"></dl>
+          <div id="code-box" class="code-box" hidden><span>ТЕКУЩАЯ ОПЕРАЦИЯ</span><pre id="code"></pre></div>
+          <div class="legend"><span><i class="legend-dot active"></i> В работе</span><span><i class="legend-dot done"></i> Готово</span><span><i class="legend-dot error"></i> Сбой</span></div>
+        </div>
+      </div>
+    </section>
+    <section id="sql-lab" class="practice" hidden>
+      <div class="section-title"><span class="overline">ПРАКТИКА</span><h2>Песочница SQL</h2><p>Запрос исполняется на новой синтетической базе SQLite в памяти. Изменять данные нельзя; PostgreSQL имеет отличия.</p></div>
+      <div id="dataset-tabs" class="dataset-tabs" role="group" aria-label="Таблицы учебной базы"></div>
+      <div id="dataset-table" class="table-wrap"></div>
+      <label for="query">SQL-запрос</label><textarea id="query" rows="6" spellcheck="false" aria-label="SQL-запрос"></textarea>
+      <div class="query-actions"><button type="button" class="primary" id="run-query">Выполнить запрос</button><button type="button" class="secondary" id="query-reset">Исходный пример</button><span id="query-status" role="status"></span></div>
+      <div id="query-result" class="table-wrap"></div>
+    </section>
+    <section class="practice" id="practice" hidden>
+      <div class="section-title"><span class="overline">ПРОВЕРКА ПОНИМАНИЯ</span><h2>Теперь попробуй сама</h2></div>
+      <p id="question"></p><div id="answers" class="answers"></div><div id="feedback" aria-live="polite"></div>
+      <div class="exercise-footer"><button id="complete" class="secondary" type="button" disabled>Отметить урок пройденным</button><button id="next-lesson" class="quiet" type="button">Следующий урок →</button></div>
+    </section>
+    <details id="sources-box" class="sources" hidden><summary>Первоисточники и оговорки</summary><ul id="sources"></ul><p>Визуализации и задания созданы специально для этого учебника. Модели упрощены; не являются замерами реальной инфраструктуры.</p></details>
+    <footer>Локальный учебник · самостоятельные примеры · никаких внешних вызовов при прохождении</footer>
+  </main>
+</div>
+<div id="beginner-tooltip" class="beginner-tooltip" role="tooltip" hidden><div class="tooltip-eyebrow">ПРОСТЫМИ СЛОВАМИ</div><strong id="beginner-tooltip-title"></strong><p id="beginner-tooltip-body"></p></div>
+<noscript>Для интерактивного учебника нужен JavaScript. Включи его в браузере.</noscript>
+</body></html>
